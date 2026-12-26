@@ -1,0 +1,75 @@
+name: Compilar N.O.V.A. Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'NOVA_ANDROID.zip'
+      - '.github/workflows/build-nova.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Comprobar archivos
+        run: |
+          echo "Directorio actual:"
+          pwd
+          echo "Contenido del repositorio:"
+          ls -lah
+          echo "Buscando ZIP:"
+          find . -type f -iname "NOVA_ANDROID.zip"
+
+          if [ ! -f "./NOVA_ANDROID.zip" ]; then
+            echo "::error::No se encontró NOVA_ANDROID.zip en la raíz del repositorio."
+            exit 1
+          fi
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extraer proyecto Android
+        run: |
+          mkdir -p android-project
+          unzip -o NOVA_ANDROID.zip -d android-project
+
+          echo "Contenido extraído:"
+          find android-project -maxdepth 3 -type f | head -100
+
+          if [ ! -f "android-project/build.gradle.kts" ]; then
+            echo "::error::No se encontró build.gradle.kts en android-project."
+            exit 1
+          fi
+
+      - name: Compilar APK
+        working-directory: android-project
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Comprobar APK
+        run: |
+          if [ ! -f "android-project/app/build/outputs/apk/debug/app-debug.apk" ]; then
+            echo "::error::No se generó el APK."
+            exit 1
+          fi
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-Android-APK
+          path: android-project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+:::
+
+**Importante:** el ZIP debe llamarse exactamente `NOVA_ANDROID.zip` y estar en la raíz del repositorio. El proyecto todavía no tiene una compilación verificada; este workflow permitirá comprobarlo.
